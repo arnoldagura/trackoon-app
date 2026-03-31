@@ -1,17 +1,334 @@
-import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import React, { useCallback, useMemo } from 'react';
+import {
+  FlatList,
+  RefreshControl,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { useDatabase } from '@nozbe/watermelondb/react';
+import { Q } from '@nozbe/watermelondb';
+import { useNavigation } from '@react-navigation/native';
+import { Transaction } from '../../database/models/Transaction';
+import { Category } from '../../database/models/Category';
+import { useAuthStore } from '../../store/authStore';
+import { useSync } from '../../hooks/useSync';
 
-export default function TransactionsScreen() {
+// ------- helpers -------
+
+function formatCurrency(amount: number): string {
+  return new Intl.NumberFormat(undefined, {
+    style: 'currency',
+    currency: 'USD',
+    minimumFractionDigits: 2,
+  }).format(amount);
+}
+
+function formatDateHeader(dateStr: string): string {
+  const date = new Date(dateStr + 'T00:00:00');
+  const today = new Date();
+  const yesterday = new Date(today);
+  yesterday.setDate(today.getDate() - 1);
+
+  if (dateStr === today.toISOString().slice(0, 10)) return 'Today';
+  if (dateStr === yesterday.toISOString().slice(0, 10)) return 'Yesterday';
+  return date.toLocaleDateString(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  });
+}
+
+// ------- types -------
+
+type GroupedItem =
+  | { kind: 'header'; date: string; key: string }
+  | { kind: 'row'; transaction: Transaction; category: Category | undefined; key: string };
+
+// ------- sub-components -------
+
+function EmptyState() {
+  const navigation = useNavigation<any>();
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Transactions</Text>
-      <Text style={styles.subtitle}>Transaction list coming soon</Text>
+    <View style={styles.emptyContainer}>
+      <Text style={styles.emptyIcon}>💸</Text>
+      <Text style={styles.emptyTitle}>No transactions yet</Text>
+      <Text style={styles.emptySubtitle}>
+        Start tracking by adding your first transaction.
+      </Text>
+      <TouchableOpacity
+        style={styles.emptyButton}
+        onPress={() => navigation.navigate('Add')}
+      >
+        <Text style={styles.emptyButtonText}>Add Transaction</Text>
+      </TouchableOpacity>
     </View>
   );
 }
 
+interface TransactionRowProps {
+  transaction: Transaction;
+  category: Category | undefined;
+  onPress: (tx: Transaction) => void;
+}
+
+function TransactionRow({ transaction, category, onPress }: TransactionRowProps) {
+  const isIncome = transaction.type === 'income';
+  const amountColor = isIncome ? COLORS.income : COLORS.expense;
+  const sign = isIncome ? '+' : '-';
+
+  return (
+    <TouchableOpacity
+      style={styles.row}
+      onPress={() => onPress(transaction)}
+      activeOpacity={0.7}
+    >
+      <View style={[styles.iconBubble, { backgroundColor: category?.color ?? COLORS.muted + '22' }]}>
+        <Text style={styles.rowIcon}>{category?.icon ?? '📦'}</Text>
+      </View>
+
+      <View style={styles.rowMeta}>
+        <Text style={styles.rowCategory} numberOfLines={1}>
+          {category?.name ?? 'Uncategorized'}
+        </Text>
+        {transaction.note ? (
+          <Text style={styles.rowNote} numberOfLines={1}>
+            {transaction.note}
+          </Text>
+        ) : null}
+      </View>
+
+      <Text style={[styles.rowAmount, { color: amountColor }]}>
+        {sign}{formatCurrency(transaction.amount)}
+      </Text>
+    </TouchableOpacity>
+  );
+}
+
+// ------- screen -------
+
+export default function TransactionsScreen() {
+  const database = useDatabase();
+  const userId = useAuthStore((s) => s.user?.id ?? null);
+  const { syncState, runSync } = useSync(userId);
+
+  const [transactions, setTransactions] = React.useState<Transaction[]>([]);
+  const [categoryMap, setCategoryMap] = React.useState<Record<string, Category>>({});
+
+  // Subscribe to transactions via WatermelonDB observable
+  React.useEffect(() => {
+    if (!userId) return;
+
+    const txCollection = database.get<Transaction>('transactions');
+    const catCollection = database.get<Category>('categories');
+
+    const txSubscription = txCollection
+      .query(Q.where('user_id', userId), Q.sortBy('date', Q.desc))
+      .observe()
+      .subscribe((txList) => setTransactions(txList));
+
+    const catSubscription = catCollection
+      .query(Q.where('user_id', userId))
+      .observe()
+      .subscribe((catList) => {
+        const map: Record<string, Category> = {};
+        catList.forEach((c) => { map[c.id] = c; });
+        setCategoryMap(map);
+      });
+
+    return () => {
+      txSubscription.unsubscribe();
+      catSubscription.unsubscribe();
+    };
+  }, [userId, database]);
+
+  // Group transactions by date
+  const listData = useMemo<GroupedItem[]>(() => {
+    if (transactions.length === 0) return [];
+
+    const groups: Record<string, Transaction[]> = {};
+    transactions.forEach((tx) => {
+      if (!groups[tx.date]) groups[tx.date] = [];
+      groups[tx.date].push(tx);
+    });
+
+    const sorted = Object.keys(groups).sort((a, b) => (a > b ? -1 : 1));
+    const items: GroupedItem[] = [];
+
+    sorted.forEach((date) => {
+      items.push({ kind: 'header', date, key: `header-${date}` });
+      groups[date].forEach((tx) => {
+        items.push({ kind: 'row', transaction: tx, category: categoryMap[tx.categoryId], key: tx.id });
+      });
+    });
+
+    return items;
+  }, [transactions, categoryMap]);
+
+  const navigation = useNavigation<any>();
+
+  const handleRowPress = useCallback((tx: Transaction) => {
+    navigation.navigate('EditTransaction', { transactionId: tx.id });
+  }, [navigation]);
+
+  const renderItem = useCallback(({ item }: { item: GroupedItem }) => {
+    if (item.kind === 'header') {
+      return (
+        <View style={styles.dateHeader}>
+          <Text style={styles.dateHeaderText}>{formatDateHeader(item.date)}</Text>
+        </View>
+      );
+    }
+    return (
+      <TransactionRow
+        transaction={item.transaction}
+        category={item.category}
+        onPress={handleRowPress}
+      />
+    );
+  }, [handleRowPress]);
+
+  return (
+    <View style={styles.container}>
+      <FlatList
+        data={listData}
+        keyExtractor={(item) => item.key}
+        renderItem={renderItem}
+        contentContainerStyle={listData.length === 0 ? styles.emptyFill : styles.listContent}
+        ListEmptyComponent={<EmptyState />}
+        refreshControl={
+          <RefreshControl
+            refreshing={syncState === 'syncing'}
+            onRefresh={runSync}
+            tintColor={COLORS.primary}
+          />
+        }
+        removeClippedSubviews
+        maxToRenderPerBatch={20}
+        windowSize={10}
+      />
+    </View>
+  );
+}
+
+// ------- styles -------
+
+const COLORS = {
+  primary: '#6366F1',
+  income: '#10B981',
+  expense: '#EF4444',
+  text: '#111827',
+  muted: '#6B7280',
+  cardBg: '#FFFFFF',
+  pageBg: '#F3F4F6',
+  border: '#E5E7EB',
+};
+
 const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
-  title: { fontSize: 24, fontWeight: 'bold' },
-  subtitle: { fontSize: 16, color: '#6B7280', marginTop: 8 },
+  container: {
+    flex: 1,
+    backgroundColor: COLORS.pageBg,
+  },
+  listContent: {
+    paddingBottom: 32,
+  },
+  emptyFill: {
+    flexGrow: 1,
+  },
+
+  // Date header
+  dateHeader: {
+    paddingHorizontal: 16,
+    paddingTop: 20,
+    paddingBottom: 6,
+  },
+  dateHeaderText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.muted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+
+  // Transaction row
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.cardBg,
+    marginHorizontal: 16,
+    marginBottom: 8,
+    borderRadius: 12,
+    padding: 14,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 3,
+    elevation: 1,
+  },
+  iconBubble: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+  rowIcon: {
+    fontSize: 20,
+  },
+  rowMeta: {
+    flex: 1,
+    marginRight: 8,
+  },
+  rowCategory: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: COLORS.text,
+  },
+  rowNote: {
+    fontSize: 13,
+    color: COLORS.muted,
+    marginTop: 2,
+  },
+  rowAmount: {
+    fontSize: 16,
+    fontWeight: '700',
+  },
+
+  // Empty state
+  emptyContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 32,
+  },
+  emptyIcon: {
+    fontSize: 56,
+    marginBottom: 16,
+  },
+  emptyTitle: {
+    fontSize: 22,
+    fontWeight: '700',
+    color: COLORS.text,
+    marginBottom: 8,
+  },
+  emptySubtitle: {
+    fontSize: 15,
+    color: COLORS.muted,
+    textAlign: 'center',
+    lineHeight: 22,
+    marginBottom: 24,
+  },
+  emptyButton: {
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 28,
+    paddingVertical: 14,
+    borderRadius: 12,
+  },
+  emptyButtonText: {
+    color: '#fff',
+    fontWeight: '700',
+    fontSize: 16,
+  },
 });
