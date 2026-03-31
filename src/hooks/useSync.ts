@@ -11,6 +11,7 @@ export function useSync(userId: string | null) {
   const [isOnline, setIsOnline] = useState(true);
   const appState = useRef<AppStateStatus>(AppState.currentState);
   const isSyncing = useRef(false);
+  const lastForegroundSync = useRef<number>(0);
 
   // Poll network state every 5 s (expo-network has no event listener)
   useEffect(() => {
@@ -57,7 +58,8 @@ export function useSync(userId: string | null) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);
 
-  // Sync when app comes back to foreground
+  // Sync when app comes back to foreground (debounced 30 s)
+  const FOREGROUND_DEBOUNCE_MS = 30_000;
   useEffect(() => {
     const sub = AppState.addEventListener('change', (nextState: AppStateStatus) => {
       if (
@@ -65,7 +67,11 @@ export function useSync(userId: string | null) {
         nextState === 'active' &&
         userId
       ) {
-        runSync();
+        const now = Date.now();
+        if (now - lastForegroundSync.current >= FOREGROUND_DEBOUNCE_MS) {
+          lastForegroundSync.current = now;
+          runSync();
+        }
       }
       appState.current = nextState;
     });
