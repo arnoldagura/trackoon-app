@@ -8,6 +8,7 @@ import RootNavigator from './src/navigation/RootNavigator';
 import { supabase } from './src/lib/supabase';
 import { useAuthStore } from './src/store/authStore';
 import { DatabaseProvider } from './src/database/DatabaseProvider';
+import { useFirstSignIn } from './src/hooks/useFirstSignIn';
 
 function extractParamsFromUrl(url: string): Record<string, string> {
   const fragment = url.split('#')[1];
@@ -27,6 +28,8 @@ async function handleDeepLink(url: string) {
 
 export default function App() {
   const setSession = useAuthStore((s) => s.setSession);
+  const userId = useAuthStore((s) => s.user?.id ?? null);
+  useFirstSignIn(userId);
 
   useEffect(() => {
     // Load initial session
