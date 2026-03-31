@@ -1,5 +1,6 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useRef } from 'react';
 import {
+  Alert,
   FlatList,
   RefreshControl,
   StyleSheet,
@@ -7,6 +8,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Swipeable } from 'react-native-gesture-handler';
 import { useDatabase } from '@nozbe/watermelondb/react';
 import { Q } from '@nozbe/watermelondb';
 import { useNavigation } from '@react-navigation/native';
@@ -71,38 +73,60 @@ interface TransactionRowProps {
   transaction: Transaction;
   category: Category | undefined;
   onPress: (tx: Transaction) => void;
+  onDelete: (tx: Transaction) => void;
 }
 
-function TransactionRow({ transaction, category, onPress }: TransactionRowProps) {
+function TransactionRow({ transaction, category, onPress, onDelete }: TransactionRowProps) {
+  const swipeableRef = useRef<Swipeable>(null);
   const isIncome = transaction.type === 'income';
   const amountColor = isIncome ? COLORS.income : COLORS.expense;
   const sign = isIncome ? '+' : '-';
 
-  return (
+  const renderRightActions = () => (
     <TouchableOpacity
-      style={styles.row}
-      onPress={() => onPress(transaction)}
-      activeOpacity={0.7}
+      style={styles.deleteAction}
+      onPress={() => {
+        swipeableRef.current?.close();
+        onDelete(transaction);
+      }}
+      accessibilityLabel="Delete transaction"
     >
-      <View style={[styles.iconBubble, { backgroundColor: category?.color ?? COLORS.muted + '22' }]}>
-        <Text style={styles.rowIcon}>{category?.icon ?? '📦'}</Text>
-      </View>
-
-      <View style={styles.rowMeta}>
-        <Text style={styles.rowCategory} numberOfLines={1}>
-          {category?.name ?? 'Uncategorized'}
-        </Text>
-        {transaction.note ? (
-          <Text style={styles.rowNote} numberOfLines={1}>
-            {transaction.note}
-          </Text>
-        ) : null}
-      </View>
-
-      <Text style={[styles.rowAmount, { color: amountColor }]}>
-        {sign}{formatCurrency(transaction.amount)}
-      </Text>
+      <Text style={styles.deleteActionText}>Delete</Text>
     </TouchableOpacity>
+  );
+
+  return (
+    <Swipeable
+      ref={swipeableRef}
+      renderRightActions={renderRightActions}
+      rightThreshold={40}
+      overshootRight={false}
+    >
+      <TouchableOpacity
+        style={styles.row}
+        onPress={() => onPress(transaction)}
+        activeOpacity={0.7}
+      >
+        <View style={[styles.iconBubble, { backgroundColor: category?.color ?? COLORS.muted + '22' }]}>
+          <Text style={styles.rowIcon}>{category?.icon ?? '📦'}</Text>
+        </View>
+
+        <View style={styles.rowMeta}>
+          <Text style={styles.rowCategory} numberOfLines={1}>
+            {category?.name ?? 'Uncategorized'}
+          </Text>
+          {transaction.note ? (
+            <Text style={styles.rowNote} numberOfLines={1}>
+              {transaction.note}
+            </Text>
+          ) : null}
+        </View>
+
+        <Text style={[styles.rowAmount, { color: amountColor }]}>
+          {sign}{formatCurrency(transaction.amount)}
+        </Text>
+      </TouchableOpacity>
+    </Swipeable>
   );
 }
 
@@ -172,6 +196,29 @@ export default function TransactionsScreen() {
     navigation.navigate('EditTransaction', { transactionId: tx.id });
   }, [navigation]);
 
+  const handleDelete = useCallback((tx: Transaction) => {
+    Alert.alert(
+      'Delete Transaction',
+      'Are you sure you want to delete this transaction?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await database.write(async () => {
+                await tx.markAsDeleted();
+              });
+            } catch {
+              Alert.alert('Error', 'Failed to delete transaction');
+            }
+          },
+        },
+      ]
+    );
+  }, [database]);
+
   const renderItem = useCallback(({ item }: { item: GroupedItem }) => {
     if (item.kind === 'header') {
       return (
@@ -185,9 +232,10 @@ export default function TransactionsScreen() {
         transaction={item.transaction}
         category={item.category}
         onPress={handleRowPress}
+        onDelete={handleDelete}
       />
     );
-  }, [handleRowPress]);
+  }, [handleRowPress, handleDelete]);
 
   return (
     <View style={styles.container}>
@@ -294,6 +342,22 @@ const styles = StyleSheet.create({
   rowAmount: {
     fontSize: 16,
     fontWeight: '700',
+  },
+
+  // Swipe delete action
+  deleteAction: {
+    backgroundColor: '#EF4444',
+    justifyContent: 'center',
+    alignItems: 'flex-end',
+    paddingHorizontal: 20,
+    marginHorizontal: 16,
+    marginBottom: 8,
+    borderRadius: 12,
+  },
+  deleteActionText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 15,
   },
 
   // Empty state
