@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AppState, AppStateStatus } from 'react-native';
+import * as Network from 'expo-network';
 import { syncDatabase } from '../lib/sync';
 
 type SyncState = 'idle' | 'syncing' | 'error';
@@ -7,8 +8,30 @@ type SyncState = 'idle' | 'syncing' | 'error';
 export function useSync(userId: string | null) {
   const [syncState, setSyncState] = useState<SyncState>('idle');
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
+  const [isOnline, setIsOnline] = useState(true);
   const appState = useRef<AppStateStatus>(AppState.currentState);
   const isSyncing = useRef(false);
+
+  // Poll network state every 5 s (expo-network has no event listener)
+  useEffect(() => {
+    let cancelled = false;
+
+    const check = async () => {
+      try {
+        const state = await Network.getNetworkStateAsync();
+        if (!cancelled) setIsOnline(!!state.isConnected && !!state.isInternetReachable);
+      } catch {
+        // keep previous value on error
+      }
+    };
+
+    check();
+    const interval = setInterval(check, 5000);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, []);
 
   const runSync = async () => {
     if (!userId || isSyncing.current) return;
@@ -50,5 +73,5 @@ export function useSync(userId: string | null) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);
 
-  return { syncState, lastSyncedAt, runSync };
+  return { syncState, lastSyncedAt, isOnline, runSync };
 }

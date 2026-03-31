@@ -17,6 +17,7 @@
     "@sentry/react-native": "^8.6.0",
     "@supabase/supabase-js": "^2.101.0",
     "expo": "~54.0.33",
+    "expo-network": "~8.0.8",
     "expo-sqlite": "^55.0.11",
     "expo-status-bar": "~3.0.9",
     "react": "19.1.0",

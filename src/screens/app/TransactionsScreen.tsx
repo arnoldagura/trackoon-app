@@ -131,12 +131,62 @@ function TransactionRow({ transaction, category, onPress, onDelete }: Transactio
   );
 }
 
+// ------- sync footer -------
+
+function formatLastSynced(date: Date | null): string {
+  if (!date) return 'Never synced';
+  const diffMs = Date.now() - date.getTime();
+  const diffMin = Math.floor(diffMs / 60000);
+  if (diffMin < 1) return 'Synced just now';
+  if (diffMin === 1) return 'Synced 1 minute ago';
+  if (diffMin < 60) return `Synced ${diffMin} minutes ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr === 1) return 'Synced 1 hour ago';
+  return `Synced ${diffHr} hours ago`;
+}
+
+interface SyncFooterProps {
+  syncState: 'idle' | 'syncing' | 'error';
+  lastSyncedAt: Date | null;
+  isOnline: boolean;
+  onRetry: () => void;
+}
+
+function SyncFooter({ syncState, lastSyncedAt, isOnline, onRetry }: SyncFooterProps) {
+  if (syncState === 'error') {
+    return (
+      <View style={styles.syncFooter}>
+        <Text style={styles.syncFooterError}>Sync failed</Text>
+        <TouchableOpacity onPress={onRetry} accessibilityLabel="Retry sync">
+          <Text style={styles.syncFooterRetry}>Retry</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  if (syncState === 'syncing') {
+    return (
+      <View style={styles.syncFooter}>
+        <Text style={styles.syncFooterText}>Syncing…</Text>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.syncFooter}>
+      <Text style={[styles.syncFooterText, !isOnline && styles.syncFooterOffline]}>
+        {formatLastSynced(lastSyncedAt)}
+      </Text>
+    </View>
+  );
+}
+
 // ------- screen -------
 
 export default function TransactionsScreen() {
   const database = useDatabase();
   const userId = useAuthStore((s) => s.user?.id ?? null);
-  const { syncState, runSync } = useSync(userId);
+  const { syncState, lastSyncedAt, isOnline, runSync } = useSync(userId);
   const route = useRoute<RouteProp<AppTabsParamList, 'Transactions'>>();
   const categoryFilter = route.params?.categoryFilter ?? null;
 
@@ -246,6 +296,11 @@ export default function TransactionsScreen() {
 
   return (
     <View style={styles.container}>
+      {!isOnline ? (
+        <View style={styles.offlineBanner} accessibilityRole="alert">
+          <Text style={styles.offlineBannerText}>You're offline — showing local data</Text>
+        </View>
+      ) : null}
       {categoryFilter ? (
         <TouchableOpacity
           style={styles.filterBanner}
@@ -268,6 +323,16 @@ export default function TransactionsScreen() {
             onRefresh={runSync}
             tintColor={COLORS.primary}
           />
+        }
+        ListFooterComponent={
+          listData.length > 0 ? (
+            <SyncFooter
+              syncState={syncState}
+              lastSyncedAt={lastSyncedAt}
+              isOnline={isOnline}
+              onRetry={runSync}
+            />
+          ) : null
         }
         removeClippedSubviews
         maxToRenderPerBatch={20}
@@ -397,6 +462,45 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontWeight: '700',
     fontSize: 15,
+  },
+
+  // Offline banner
+  offlineBanner: {
+    backgroundColor: '#F59E0B',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    alignItems: 'center',
+  },
+  offlineBannerText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+
+  // Sync footer
+  syncFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    gap: 8,
+  },
+  syncFooterText: {
+    fontSize: 12,
+    color: COLORS.muted,
+  },
+  syncFooterOffline: {
+    color: '#F59E0B',
+  },
+  syncFooterError: {
+    fontSize: 12,
+    color: COLORS.expense,
+  },
+  syncFooterRetry: {
+    fontSize: 12,
+    color: COLORS.primary,
+    fontWeight: '700',
   },
 
   // Empty state
