@@ -7,7 +7,7 @@ import ProfileScreen from '../screens/app/ProfileScreen';
 
 export type AppTabsParamList = {
   Dashboard: undefined;
-  Transactions: undefined;
+  Transactions: { categoryFilter?: string } | undefined;
   Add: undefined;
   Profile: undefined;
 };

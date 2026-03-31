@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -11,7 +12,9 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
+import { useNavigation } from '@react-navigation/native';
 import { useMonthlySummary } from '../../hooks/useMonthlySummary';
+import { useCategoryBreakdown, CategoryBreakdownItem } from '../../hooks/useCategoryBreakdown';
 
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -43,12 +46,38 @@ function SummaryCard({ label, amount, accent }: SummaryCardProps) {
   );
 }
 
+function CategoryRow({ item, onPress }: { item: CategoryBreakdownItem; onPress: (id: string) => void }) {
+  return (
+    <TouchableOpacity style={styles.catRow} onPress={() => onPress(item.categoryId)} activeOpacity={0.7}>
+      <View style={[styles.catIconBubble, { backgroundColor: (item.color ?? '#6B7280') + '22' }]}>
+        <Text style={styles.catIcon}>{item.icon}</Text>
+      </View>
+      <View style={styles.catMeta}>
+        <View style={styles.catNameRow}>
+          <Text style={styles.catName} numberOfLines={1}>{item.name}</Text>
+          <Text style={styles.catAmount}>${item.amount.toFixed(2)}</Text>
+        </View>
+        <View style={styles.catBarBg}>
+          <View style={[styles.catBarFill, { width: `${item.percentage}%`, backgroundColor: COLORS.expense }]} />
+        </View>
+        <Text style={styles.catPct}>{item.percentage.toFixed(1)}%</Text>
+      </View>
+    </TouchableOpacity>
+  );
+}
+
 export default function DashboardScreen() {
   const now = new Date();
+  const navigation = useNavigation<any>();
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth() + 1); // 1-indexed
 
   const { summary, loading } = useMonthlySummary(year, month);
+  const categoryBreakdown = useCategoryBreakdown(year, month);
+
+  const handleCategoryPress = useCallback((categoryId: string) => {
+    navigation.navigate('Transactions', { categoryFilter: categoryId });
+  }, [navigation]);
 
   // Animation
   const opacity = useSharedValue(1);
@@ -85,7 +114,7 @@ export default function DashboardScreen() {
     summary.netCashFlow >= 0 ? COLORS.income : COLORS.expense;
 
   return (
-    <View style={styles.container}>
+    <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
       {/* Month navigator */}
       <View style={styles.monthRow}>
         <TouchableOpacity
@@ -148,7 +177,21 @@ export default function DashboardScreen() {
           </View>
         </Animated.View>
       )}
-    </View>
+
+      {/* Category breakdown */}
+      <View style={styles.breakdownSection}>
+        <Text style={styles.breakdownTitle}>Spending by Category</Text>
+        {categoryBreakdown.length === 0 ? (
+          <View style={styles.breakdownEmpty}>
+            <Text style={styles.breakdownEmptyText}>No expense data for this month</Text>
+          </View>
+        ) : (
+          categoryBreakdown.map((item) => (
+            <CategoryRow key={item.categoryId} item={item} onPress={handleCategoryPress} />
+          ))
+        )}
+      </View>
+    </ScrollView>
   );
 }
 
@@ -167,7 +210,10 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: COLORS.pageBg,
+  },
+  scrollContent: {
     paddingTop: 24,
+    paddingBottom: 32,
   },
   monthRow: {
     flexDirection: 'row',
@@ -233,6 +279,89 @@ const styles = StyleSheet.create({
   txCount: {
     marginTop: 6,
     fontSize: 13,
+    color: COLORS.muted,
+  },
+
+  // Category breakdown
+  breakdownSection: {
+    marginTop: 24,
+    paddingHorizontal: 16,
+  },
+  breakdownTitle: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.muted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: 12,
+  },
+  breakdownEmpty: {
+    backgroundColor: COLORS.cardBg,
+    borderRadius: 12,
+    padding: 20,
+    alignItems: 'center',
+  },
+  breakdownEmptyText: {
+    fontSize: 14,
+    color: COLORS.muted,
+  },
+  catRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.cardBg,
+    borderRadius: 12,
+    padding: 14,
+    marginBottom: 8,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 3,
+    elevation: 1,
+  },
+  catIconBubble: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+  catIcon: {
+    fontSize: 20,
+  },
+  catMeta: {
+    flex: 1,
+  },
+  catNameRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 6,
+  },
+  catName: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.text,
+    flex: 1,
+    marginRight: 8,
+  },
+  catAmount: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: COLORS.expense,
+  },
+  catBarBg: {
+    height: 4,
+    backgroundColor: COLORS.border,
+    borderRadius: 2,
+    overflow: 'hidden',
+    marginBottom: 4,
+  },
+  catBarFill: {
+    height: 4,
+    borderRadius: 2,
+  },
+  catPct: {
+    fontSize: 11,
     color: COLORS.muted,
   },
 });

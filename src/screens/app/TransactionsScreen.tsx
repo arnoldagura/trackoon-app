@@ -11,11 +11,12 @@ import {
 import { Swipeable } from 'react-native-gesture-handler';
 import { useDatabase } from '@nozbe/watermelondb/react';
 import { Q } from '@nozbe/watermelondb';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { Transaction } from '../../database/models/Transaction';
 import { Category } from '../../database/models/Category';
 import { useAuthStore } from '../../store/authStore';
 import { useSync } from '../../hooks/useSync';
+import type { AppTabsParamList } from '../../navigation/AppTabs';
 
 // ------- helpers -------
 
@@ -136,6 +137,10 @@ export default function TransactionsScreen() {
   const database = useDatabase();
   const userId = useAuthStore((s) => s.user?.id ?? null);
   const { syncState, runSync } = useSync(userId);
+  const route = useRoute<RouteProp<AppTabsParamList, 'Transactions'>>();
+  const categoryFilter = route.params?.categoryFilter ?? null;
+
+  const navigation = useNavigation<any>();
 
   const [transactions, setTransactions] = React.useState<Transaction[]>([]);
   const [categoryMap, setCategoryMap] = React.useState<Record<string, Category>>({});
@@ -147,8 +152,12 @@ export default function TransactionsScreen() {
     const txCollection = database.get<Transaction>('transactions');
     const catCollection = database.get<Category>('categories');
 
+    const baseConditions = categoryFilter
+      ? [Q.where('user_id', userId), Q.where('category_id', categoryFilter), Q.sortBy('date', Q.desc)]
+      : [Q.where('user_id', userId), Q.sortBy('date', Q.desc)];
+
     const txSubscription = txCollection
-      .query(Q.where('user_id', userId), Q.sortBy('date', Q.desc))
+      .query(...baseConditions)
       .observe()
       .subscribe((txList) => setTransactions(txList));
 
@@ -189,8 +198,6 @@ export default function TransactionsScreen() {
 
     return items;
   }, [transactions, categoryMap]);
-
-  const navigation = useNavigation<any>();
 
   const handleRowPress = useCallback((tx: Transaction) => {
     navigation.navigate('EditTransaction', { transactionId: tx.id });
@@ -239,6 +246,16 @@ export default function TransactionsScreen() {
 
   return (
     <View style={styles.container}>
+      {categoryFilter ? (
+        <TouchableOpacity
+          style={styles.filterBanner}
+          onPress={() => navigation.setParams({ categoryFilter: undefined })}
+          accessibilityLabel="Clear category filter"
+        >
+          <Text style={styles.filterBannerText}>Filtered by category</Text>
+          <Text style={styles.filterBannerClear}>✕ Clear</Text>
+        </TouchableOpacity>
+      ) : null}
       <FlatList
         data={listData}
         keyExtractor={(item) => item.key}
@@ -341,6 +358,28 @@ const styles = StyleSheet.create({
   },
   rowAmount: {
     fontSize: 16,
+    fontWeight: '700',
+  },
+
+  // Filter banner
+  filterBanner: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: COLORS.primary + '18',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.primary + '33',
+  },
+  filterBannerText: {
+    fontSize: 13,
+    color: COLORS.primary,
+    fontWeight: '500',
+  },
+  filterBannerClear: {
+    fontSize: 13,
+    color: COLORS.primary,
     fontWeight: '700',
   },
 
