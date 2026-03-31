@@ -7,6 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import RootNavigator from './src/navigation/RootNavigator';
 import { supabase } from './src/lib/supabase';
 import { useAuthStore } from './src/store/authStore';
+import { DatabaseProvider } from './src/database/DatabaseProvider';
 
 function extractParamsFromUrl(url: string): Record<string, string> {
   const fragment = url.split('#')[1];
@@ -57,8 +58,10 @@ export default function App() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <StatusBar style="auto" />
-        <RootNavigator />
+        <DatabaseProvider>
+          <StatusBar style="auto" />
+          <RootNavigator />
+        </DatabaseProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
