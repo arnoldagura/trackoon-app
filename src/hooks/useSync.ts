@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AppState, AppStateStatus } from 'react-native';
 import * as Network from 'expo-network';
 import { syncDatabase } from '../lib/sync';
+import { captureError } from '../lib/errorHandler';
 
 type SyncState = 'idle' | 'syncing' | 'error';
 
@@ -43,7 +44,7 @@ export function useSync(userId: string | null) {
       setLastSyncedAt(new Date());
       setSyncState('idle');
     } catch (err) {
-      console.error('[Sync] Failed:', err);
+      captureError(err, { hook: 'useSync', userId });
       setSyncState('error');
     } finally {
       isSyncing.current = false;

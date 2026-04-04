@@ -15,6 +15,7 @@ import { useTransactionStore } from '../../store/transactionStore';
 import { TransactionType } from '../../types';
 import { useTheme } from '../../theme';
 import { Button } from '../../components';
+import { captureError } from '../../lib/errorHandler';
 
 // ── Categories ────────────────────────────────────────────────────────────────
 
@@ -154,8 +155,7 @@ export default function AddTransactionScreen() {
         setCategory('food');
       });
     } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : 'Failed to save transaction';
-      setError(msg);
+      setError(captureError(e, { screen: 'AddTransaction', userId: user?.id }));
     } finally {
       setSaving(false);
     }

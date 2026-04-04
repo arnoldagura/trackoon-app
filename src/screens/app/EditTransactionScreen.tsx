@@ -17,6 +17,7 @@ import { Transaction } from '../../database/models/Transaction';
 import { TransactionType } from '../../types';
 import { useTheme } from '../../theme';
 import { Button } from '../../components';
+import { captureError } from '../../lib/errorHandler';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -91,7 +92,8 @@ export default function EditTransactionScreen() {
       setDate(new Date(tx.date + 'T00:00:00'));
       setNote(tx.note ?? '');
       setLoading(false);
-    }).catch(() => {
+    }).catch((e: unknown) => {
+      captureError(e, { screen: 'EditTransaction', transactionId });
       setLoading(false);
     });
   }, [transactionId, database]);
@@ -142,8 +144,7 @@ export default function EditTransactionScreen() {
       });
       navigation.goBack();
     } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : 'Failed to update transaction';
-      setError(msg);
+      setError(captureError(e, { screen: 'EditTransaction', action: 'save' }));
     } finally {
       setSaving(false);
     }
@@ -166,8 +167,7 @@ export default function EditTransactionScreen() {
               });
               navigation.goBack();
             } catch (e: unknown) {
-              const msg = e instanceof Error ? e.message : 'Failed to delete transaction';
-              Alert.alert('Error', msg);
+              Alert.alert('Error', captureError(e, { screen: 'EditTransaction', action: 'delete' }));
             }
           },
         },

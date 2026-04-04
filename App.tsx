@@ -9,6 +9,19 @@ import { supabase } from './src/lib/supabase';
 import { useAuthStore } from './src/store/authStore';
 import { DatabaseProvider } from './src/database/DatabaseProvider';
 import { useFirstSignIn } from './src/hooks/useFirstSignIn';
+import { initSentry, Sentry } from './src/lib/sentry';
+
+// Init Sentry as early as possible
+initSentry();
+
+// Capture unhandled promise rejections
+const _originalUnhandled = (globalThis as Record<string, unknown>).onunhandledrejection as
+  | ((e: PromiseRejectionEvent) => void)
+  | undefined;
+(globalThis as Record<string, unknown>).onunhandledrejection = (e: PromiseRejectionEvent) => {
+  Sentry.captureException(e?.reason ?? new Error('Unhandled promise rejection'));
+  _originalUnhandled?.(e);
+};
 
 function extractParamsFromUrl(url: string): Record<string, string> {
   const fragment = url.split('#')[1];
