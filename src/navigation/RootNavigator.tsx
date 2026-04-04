@@ -6,10 +6,14 @@ import { useAuthStore } from '../store/authStore';
 import AuthStack from './AuthStack';
 import AppTabs from './AppTabs';
 import EditTransactionScreen from '../screens/app/EditTransactionScreen';
+import CategoriesScreen from '../screens/app/CategoriesScreen';
+import EditCategoryScreen from '../screens/app/EditCategoryScreen';
 
 export type AppStackParamList = {
   AppTabs: undefined;
   EditTransaction: { transactionId: string };
+  Categories: undefined;
+  EditCategory: { categoryId?: string };
 };
 
 const AppStack = createNativeStackNavigator<AppStackParamList>();
@@ -27,6 +31,17 @@ function AppNavigator() {
         name="EditTransaction"
         component={EditTransactionScreen}
         options={{ title: 'Edit Transaction', presentation: 'card' }}
+      />
+      <AppStack.Screen
+        name="Categories"
+        component={CategoriesScreen}
+        options={{ title: 'Categories', presentation: 'card' }}
+      />
+      <AppStack.Screen
+        name="EditCategory"
+        component={EditCategoryScreen}
+        options={({ route }) =>
+          ({ title: (route.params as any)?.categoryId ? 'Edit Category' : 'New Category', presentation: 'card' })}
       />
     </AppStack.Navigator>
   );
