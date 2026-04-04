@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   FlatList,
@@ -18,7 +18,8 @@ import { useAuthStore } from '../../store/authStore';
 import { useSync } from '../../hooks/useSync';
 import type { AppTabsParamList } from '../../navigation/AppTabs';
 import { useTheme } from '../../theme';
-import { EmptyState } from '../../components';
+import { EmptyState, FilterBar, DEFAULT_FILTER_STATE } from '../../components';
+import type { FilterState } from '../../components';
 
 // ------- helpers -------
 
@@ -43,6 +44,13 @@ function formatDateHeader(dateStr: string): string {
     month: 'short',
     day: 'numeric',
   });
+}
+
+function monthStartEnd(year: number, month: number): { start: string; end: string } {
+  const start = `${year}-${String(month).padStart(2, '0')}-01`;
+  const lastDay = new Date(year, month, 0).getDate();
+  const end = `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+  return { start, end };
 }
 
 // ------- types -------
@@ -175,11 +183,18 @@ export default function TransactionsScreen() {
   const { syncState, lastSyncedAt, isOnline, runSync } = useSync(userId);
   const { colors } = useTheme();
   const route = useRoute<RouteProp<AppTabsParamList, 'Transactions'>>();
-  const categoryFilter = route.params?.categoryFilter ?? null;
-
   const navigation = useNavigation<any>();
 
+  // Seed filter from navigation param (from dashboard category tap)
+  const [filters, setFilters] = useState<FilterState>(() => {
+    const navCategoryFilter = route.params?.categoryFilter ?? null;
+    return navCategoryFilter
+      ? { ...DEFAULT_FILTER_STATE, categoryIds: [navCategoryFilter] }
+      : DEFAULT_FILTER_STATE;
+  });
+
   const [transactions, setTransactions] = React.useState<Transaction[]>([]);
+  const [categories, setCategories] = React.useState<Category[]>([]);
   const [categoryMap, setCategoryMap] = React.useState<Record<string, Category>>({});
 
   // Subscribe to transactions via WatermelonDB observable
@@ -189,12 +204,27 @@ export default function TransactionsScreen() {
     const txCollection = database.get<Transaction>('transactions');
     const catCollection = database.get<Category>('categories');
 
-    const baseConditions = categoryFilter
-      ? [Q.where('user_id', userId), Q.where('category_id', categoryFilter), Q.sortBy('date', Q.desc)]
-      : [Q.where('user_id', userId), Q.sortBy('date', Q.desc)];
+    // Build query conditions from filter state
+    const conditions: Q.Clause[] = [Q.where('user_id', userId)];
+
+    if (filters.type !== 'all') {
+      conditions.push(Q.where('type', filters.type));
+    }
+
+    if (filters.categoryIds.length > 0) {
+      conditions.push(Q.where('category_id', Q.oneOf(filters.categoryIds)));
+    }
+
+    if (filters.month) {
+      const { start, end } = monthStartEnd(filters.month.year, filters.month.month);
+      conditions.push(Q.where('date', Q.gte(start)));
+      conditions.push(Q.where('date', Q.lte(end)));
+    }
+
+    conditions.push(Q.sortBy('date', Q.desc));
 
     const txSubscription = txCollection
-      .query(...baseConditions)
+      .query(...conditions)
       .observe()
       .subscribe((txList) => setTransactions(txList));
 
@@ -202,6 +232,7 @@ export default function TransactionsScreen() {
       .query(Q.where('user_id', userId))
       .observe()
       .subscribe((catList) => {
+        setCategories(catList);
         const map: Record<string, Category> = {};
         catList.forEach((c) => { map[c.id] = c; });
         setCategoryMap(map);
@@ -211,7 +242,7 @@ export default function TransactionsScreen() {
       txSubscription.unsubscribe();
       catSubscription.unsubscribe();
     };
-  }, [userId, database]);
+  }, [userId, database, filters]);
 
   // Group transactions by date
   const listData = useMemo<GroupedItem[]>(() => {
@@ -279,7 +310,7 @@ export default function TransactionsScreen() {
         onDelete={handleDelete}
       />
     );
-  }, [handleRowPress, handleDelete]);
+  }, [handleRowPress, handleDelete, colors.textMuted]);
 
   return (
     <View style={[styles.container, { backgroundColor: colors.pageBg }]}>
@@ -288,16 +319,13 @@ export default function TransactionsScreen() {
           <Text style={styles.offlineBannerText}>You're offline — showing local data</Text>
         </View>
       ) : null}
-      {categoryFilter ? (
-        <TouchableOpacity
-          style={[styles.filterBanner, { backgroundColor: colors.primary + '18', borderBottomColor: colors.primary + '33' }]}
-          onPress={() => navigation.setParams({ categoryFilter: undefined })}
-          accessibilityLabel="Clear category filter"
-        >
-          <Text style={[styles.filterBannerText, { color: colors.primary }]}>Filtered by category</Text>
-          <Text style={[styles.filterBannerClear, { color: colors.primary }]}>✕ Clear</Text>
-        </TouchableOpacity>
-      ) : null}
+
+      <FilterBar
+        filters={filters}
+        categories={categories}
+        onChange={setFilters}
+      />
+
       <FlatList
         data={listData}
         keyExtractor={(item) => item.key}
@@ -405,24 +433,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 
-  // Filter banner
-  filterBanner: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-  },
-  filterBannerText: {
-    fontSize: 13,
-    fontWeight: '500',
-  },
-  filterBannerClear: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-
   // Swipe delete action
   deleteAction: {
     backgroundColor: '#EF4444',
@@ -463,9 +473,6 @@ const styles = StyleSheet.create({
   },
   syncFooterText: {
     fontSize: 12,
-  },
-  syncFooterOffline: {
-    color: '#F59E0B',
   },
   syncFooterError: {
     fontSize: 12,
