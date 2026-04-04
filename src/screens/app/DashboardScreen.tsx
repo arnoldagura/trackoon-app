@@ -15,8 +15,9 @@ import Animated, {
 import { useNavigation } from '@react-navigation/native';
 import { useMonthlySummary } from '../../hooks/useMonthlySummary';
 import { useCategoryBreakdown, CategoryBreakdownItem } from '../../hooks/useCategoryBreakdown';
+import { useCashFlowTrend } from '../../hooks/useCashFlowTrend';
 import { useTheme } from '../../theme';
-import { Card } from '../../components';
+import { Card, CashFlowChart } from '../../components';
 
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -83,10 +84,16 @@ export default function DashboardScreen() {
 
   const { summary, loading } = useMonthlySummary(year, month);
   const categoryBreakdown = useCategoryBreakdown(year, month);
+  const cashFlowTrend = useCashFlowTrend(6);
 
   const handleCategoryPress = useCallback((categoryId: string) => {
     navigation.navigate('Transactions', { categoryFilter: categoryId });
   }, [navigation]);
+
+  const handleChartMonthPress = useCallback((pressedYear: number, pressedMonth: number) => {
+    setYear(pressedYear);
+    setMonth(pressedMonth);
+  }, []);
 
   // Animation
   const opacity = useSharedValue(1);
@@ -175,6 +182,20 @@ export default function DashboardScreen() {
         </Animated.View>
       )}
 
+      {/* Cash flow trend chart */}
+      <View style={styles.trendSection}>
+        <Text style={[styles.breakdownTitle, { fontSize: fontSize.base, fontWeight: fontWeight.semibold, color: colors.textMuted }]}>
+          6-Month Cash Flow
+        </Text>
+        <Card>
+          <CashFlowChart
+            data={cashFlowTrend}
+            selectedMonth={{ year, month }}
+            onMonthPress={handleChartMonthPress}
+          />
+        </Card>
+      </View>
+
       {/* Category breakdown */}
       <View style={styles.breakdownSection}>
         <Text style={[styles.breakdownTitle, { fontSize: fontSize.base, fontWeight: fontWeight.semibold, color: colors.textMuted }]}>Spending by Category</Text>
@@ -237,6 +258,12 @@ const styles = StyleSheet.create({
   netAmount: {},
   txCount: {
     marginTop: 6,
+  },
+
+  // Trend chart section
+  trendSection: {
+    marginTop: 24,
+    paddingHorizontal: 16,
   },
 
   // Category breakdown
