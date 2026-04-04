@@ -5,7 +5,8 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
+    "jsEngine": "hermes",
     "newArchEnabled": true,
     "splash": {
       "image": "./assets/splash-icon.png",
@@ -15,7 +16,10 @@
     "scheme": "trackoon",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.trackoon.app"
+      "bundleIdentifier": "com.trackoon.app",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.trackoon.app",
@@ -28,6 +32,11 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "951d50a6-7918-48fc-85b1-7d6e7bede7f2"
+      }
     }
   }
 }

@@ -105,6 +105,8 @@ export default function SignUpScreen({ navigation }: Props) {
             returnKeyType="next"
             onSubmitEditing={() => passwordRef.current?.focus()}
             blurOnSubmit={false}
+            accessibilityLabel="Email address"
+            accessibilityHint="Enter your email address"
           />
           {emailError ? <Text style={styles.fieldError}>{emailError}</Text> : null}
         </View>
@@ -121,6 +123,8 @@ export default function SignUpScreen({ navigation }: Props) {
             autoComplete="new-password"
             returnKeyType="done"
             onSubmitEditing={handleSignUp}
+            accessibilityLabel="Password"
+            accessibilityHint="Must be at least 8 characters"
           />
           {passwordError ? <Text style={styles.fieldError}>{passwordError}</Text> : null}
         </View>
@@ -136,6 +140,9 @@ export default function SignUpScreen({ navigation }: Props) {
           onPress={handleSignUp}
           disabled={loading}
           activeOpacity={0.8}
+          accessibilityLabel="Create account"
+          accessibilityRole="button"
+          accessibilityState={{ disabled: loading, busy: loading }}
         >
           {loading ? (
             <ActivityIndicator color="#fff" size="small" />
@@ -147,6 +154,8 @@ export default function SignUpScreen({ navigation }: Props) {
         <TouchableOpacity
           style={styles.switchLink}
           onPress={() => navigation.navigate('SignIn')}
+          accessibilityLabel="Already have an account? Sign In"
+          accessibilityRole="link"
         >
           <Text style={styles.switchText}>
             Already have an account?{' '}

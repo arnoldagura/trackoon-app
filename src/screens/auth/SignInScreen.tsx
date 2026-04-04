@@ -79,6 +79,8 @@ export default function SignInScreen({ navigation }: Props) {
             returnKeyType="next"
             onSubmitEditing={() => passwordRef.current?.focus()}
             blurOnSubmit={false}
+            accessibilityLabel="Email address"
+            accessibilityHint="Enter your email address"
           />
           {emailError ? <Text style={styles.fieldError}>{emailError}</Text> : null}
         </View>
@@ -95,6 +97,8 @@ export default function SignInScreen({ navigation }: Props) {
             autoComplete="password"
             returnKeyType="done"
             onSubmitEditing={handleSignIn}
+            accessibilityLabel="Password"
+            accessibilityHint="Enter your password"
           />
           {passwordError ? <Text style={styles.fieldError}>{passwordError}</Text> : null}
         </View>
@@ -110,6 +114,9 @@ export default function SignInScreen({ navigation }: Props) {
           onPress={handleSignIn}
           disabled={loading}
           activeOpacity={0.8}
+          accessibilityLabel="Sign in"
+          accessibilityRole="button"
+          accessibilityState={{ disabled: loading, busy: loading }}
         >
           {loading ? (
             <ActivityIndicator color="#fff" size="small" />
@@ -121,6 +128,8 @@ export default function SignInScreen({ navigation }: Props) {
         <TouchableOpacity
           style={styles.switchLink}
           onPress={() => navigation.navigate('SignUp')}
+          accessibilityLabel="Don't have an account? Sign Up"
+          accessibilityRole="link"
         >
           <Text style={styles.switchText}>
             Don't have an account?{' '}

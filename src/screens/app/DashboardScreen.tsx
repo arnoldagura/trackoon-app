@@ -136,6 +136,8 @@ export default function DashboardScreen() {
           onPress={() => changeMonth(-1)}
           style={styles.navButton}
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          accessibilityLabel="Previous month"
+          accessibilityRole="button"
         >
           <Text style={[styles.navArrow, { color: colors.primary }]}>‹</Text>
         </TouchableOpacity>
@@ -149,6 +151,8 @@ export default function DashboardScreen() {
           style={styles.navButton}
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           disabled={year === now.getFullYear() && month === now.getMonth() + 1}
+          accessibilityLabel="Next month"
+          accessibilityRole="button"
         >
           <Text
             style={[
