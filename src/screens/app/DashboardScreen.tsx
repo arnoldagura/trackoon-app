@@ -50,7 +50,7 @@ function SummaryCard({ label, amount, accent }: SummaryCardProps) {
   );
 }
 
-function CategoryRow({ item, onPress }: { item: CategoryBreakdownItem; onPress: (id: string) => void }) {
+const CategoryRow = React.memo(function CategoryRow({ item, onPress }: { item: CategoryBreakdownItem; onPress: (id: string) => void }) {
   const { colors, fontSize, fontWeight } = useTheme();
   return (
     <TouchableOpacity
@@ -73,7 +73,7 @@ function CategoryRow({ item, onPress }: { item: CategoryBreakdownItem; onPress: 
       </View>
     </TouchableOpacity>
   );
-}
+});
 
 export default function DashboardScreen() {
   const { colors, fontSize, fontWeight } = useTheme();

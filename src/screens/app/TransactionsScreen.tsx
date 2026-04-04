@@ -68,7 +68,7 @@ interface TransactionRowProps {
   onDelete: (tx: Transaction) => void;
 }
 
-function TransactionRow({ transaction, category, onPress, onDelete }: TransactionRowProps) {
+const TransactionRow = React.memo(function TransactionRow({ transaction, category, onPress, onDelete }: TransactionRowProps) {
   const swipeableRef = useRef<Swipeable>(null);
   const { colors } = useTheme();
   const isIncome = transaction.type === 'income';
@@ -121,7 +121,7 @@ function TransactionRow({ transaction, category, onPress, onDelete }: Transactio
       </TouchableOpacity>
     </Swipeable>
   );
-}
+});
 
 // ------- sync footer -------
 
@@ -144,7 +144,7 @@ interface SyncFooterProps {
   onRetry: () => void;
 }
 
-function SyncFooter({ syncState, lastSyncedAt, isOnline, onRetry }: SyncFooterProps) {
+const SyncFooter = React.memo(function SyncFooter({ syncState, lastSyncedAt, isOnline, onRetry }: SyncFooterProps) {
   const { colors } = useTheme();
 
   if (syncState === 'error') {
@@ -173,7 +173,7 @@ function SyncFooter({ syncState, lastSyncedAt, isOnline, onRetry }: SyncFooterPr
       </Text>
     </View>
   );
-}
+});
 
 // ------- screen -------
 
@@ -358,7 +358,9 @@ export default function TransactionsScreen() {
           ) : null
         }
         removeClippedSubviews
+        initialNumToRender={15}
         maxToRenderPerBatch={20}
+        updateCellsBatchingPeriod={50}
         windowSize={10}
       />
     </View>
