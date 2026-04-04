@@ -2,6 +2,7 @@ import { useColorScheme } from 'react-native';
 import { lightColors, darkColors, Colors } from './colors';
 import { fontSize, fontWeight } from './typography';
 import { spacing, radius } from './spacing';
+import { useSettingsStore } from '../store/settingsStore';
 
 export { lightColors, darkColors } from './colors';
 export type { Colors } from './colors';
@@ -18,8 +19,14 @@ export interface Theme {
 }
 
 export function useTheme(): Theme {
-  const scheme = useColorScheme();
-  const dark = scheme === 'dark';
+  const systemScheme = useColorScheme();
+  const appearance = useSettingsStore((s) => s.appearance);
+
+  const dark =
+    appearance === 'dark' ? true :
+    appearance === 'light' ? false :
+    systemScheme === 'dark';
+
   return {
     colors: dark ? darkColors : lightColors,
     fontSize,
