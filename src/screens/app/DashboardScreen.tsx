@@ -15,6 +15,8 @@ import Animated, {
 import { useNavigation } from '@react-navigation/native';
 import { useMonthlySummary } from '../../hooks/useMonthlySummary';
 import { useCategoryBreakdown, CategoryBreakdownItem } from '../../hooks/useCategoryBreakdown';
+import { useTheme } from '../../theme';
+import { Card } from '../../components';
 
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -36,37 +38,44 @@ interface SummaryCardProps {
 }
 
 function SummaryCard({ label, amount, accent }: SummaryCardProps) {
+  const { colors, fontSize, fontWeight } = useTheme();
   return (
-    <View style={[styles.card, { borderLeftColor: accent }]}>
-      <Text style={styles.cardLabel}>{label}</Text>
-      <Text style={[styles.cardAmount, { color: accent }]}>
+    <Card accent={accent}>
+      <Text style={[styles.cardLabel, { fontSize: fontSize.base, fontWeight: fontWeight.medium, color: colors.textMuted }]}>{label}</Text>
+      <Text style={[styles.cardAmount, { fontSize: fontSize['5xl'], fontWeight: fontWeight.bold, color: accent }]}>
         {formatCurrency(amount)}
       </Text>
-    </View>
+    </Card>
   );
 }
 
 function CategoryRow({ item, onPress }: { item: CategoryBreakdownItem; onPress: (id: string) => void }) {
+  const { colors, fontSize, fontWeight } = useTheme();
   return (
-    <TouchableOpacity style={styles.catRow} onPress={() => onPress(item.categoryId)} activeOpacity={0.7}>
-      <View style={[styles.catIconBubble, { backgroundColor: (item.color ?? '#6B7280') + '22' }]}>
+    <TouchableOpacity
+      style={[styles.catRow, { backgroundColor: colors.cardBg }]}
+      onPress={() => onPress(item.categoryId)}
+      activeOpacity={0.7}
+    >
+      <View style={[styles.catIconBubble, { backgroundColor: (item.color ?? colors.textMuted) + '22' }]}>
         <Text style={styles.catIcon}>{item.icon}</Text>
       </View>
       <View style={styles.catMeta}>
         <View style={styles.catNameRow}>
-          <Text style={styles.catName} numberOfLines={1}>{item.name}</Text>
-          <Text style={styles.catAmount}>${item.amount.toFixed(2)}</Text>
+          <Text style={[styles.catName, { fontSize: fontSize.md, fontWeight: fontWeight.semibold, color: colors.text }]} numberOfLines={1}>{item.name}</Text>
+          <Text style={[styles.catAmount, { fontSize: fontSize.md, fontWeight: fontWeight.bold, color: colors.expense }]}>${item.amount.toFixed(2)}</Text>
         </View>
-        <View style={styles.catBarBg}>
-          <View style={[styles.catBarFill, { width: `${item.percentage}%`, backgroundColor: COLORS.expense }]} />
+        <View style={[styles.catBarBg, { backgroundColor: colors.border }]}>
+          <View style={[styles.catBarFill, { width: `${item.percentage}%`, backgroundColor: colors.expense }]} />
         </View>
-        <Text style={styles.catPct}>{item.percentage.toFixed(1)}%</Text>
+        <Text style={[styles.catPct, { fontSize: fontSize.xs, color: colors.textMuted }]}>{item.percentage.toFixed(1)}%</Text>
       </View>
     </TouchableOpacity>
   );
 }
 
 export default function DashboardScreen() {
+  const { colors, fontSize, fontWeight } = useTheme();
   const now = new Date();
   const navigation = useNavigation<any>();
   const [year, setYear] = useState(now.getFullYear());
@@ -110,11 +119,10 @@ export default function DashboardScreen() {
     [year, opacity]
   );
 
-  const netColor =
-    summary.netCashFlow >= 0 ? COLORS.income : COLORS.expense;
+  const netColor = summary.netCashFlow >= 0 ? colors.income : colors.expense;
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+    <ScrollView style={[styles.container, { backgroundColor: colors.pageBg }]} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
       {/* Month navigator */}
       <View style={styles.monthRow}>
         <TouchableOpacity
@@ -122,10 +130,10 @@ export default function DashboardScreen() {
           style={styles.navButton}
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
         >
-          <Text style={styles.navArrow}>‹</Text>
+          <Text style={[styles.navArrow, { color: colors.primary }]}>‹</Text>
         </TouchableOpacity>
 
-        <Text style={styles.monthLabel}>
+        <Text style={[styles.monthLabel, { fontSize: fontSize['3xl'], fontWeight: fontWeight.bold, color: colors.text }]}>
           {MONTH_NAMES[month - 1]} {year}
         </Text>
 
@@ -138,9 +146,8 @@ export default function DashboardScreen() {
           <Text
             style={[
               styles.navArrow,
-              year === now.getFullYear() &&
-                month === now.getMonth() + 1 &&
-                styles.navDisabled,
+              { color: colors.primary },
+              year === now.getFullYear() && month === now.getMonth() + 1 && { color: colors.border },
             ]}
           >
             ›
@@ -149,42 +156,32 @@ export default function DashboardScreen() {
       </View>
 
       {loading ? (
-        <ActivityIndicator style={styles.loader} color={COLORS.primary} />
+        <ActivityIndicator style={styles.loader} color={colors.primary} />
       ) : (
         <Animated.View style={[styles.cardsContainer, animatedStyle]}>
-          <SummaryCard
-            label="Total Income"
-            amount={summary.totalIncome}
-            accent={COLORS.income}
-          />
-          <SummaryCard
-            label="Total Expenses"
-            amount={summary.totalExpenses}
-            accent={COLORS.expense}
-          />
+          <SummaryCard label="Total Income" amount={summary.totalIncome} accent={colors.income} />
+          <SummaryCard label="Total Expenses" amount={summary.totalExpenses} accent={colors.expense} />
 
           {/* Net cash flow card */}
-          <View style={[styles.card, styles.netCard, { borderLeftColor: netColor }]}>
-            <Text style={styles.cardLabel}>Net Cash Flow</Text>
-            <Text style={[styles.cardAmount, styles.netAmount, { color: netColor }]}>
-              {summary.netCashFlow >= 0 ? '+' : ''}
-              {formatCurrency(summary.netCashFlow)}
+          <Card accent={netColor} style={styles.netCard}>
+            <Text style={[styles.cardLabel, { fontSize: fontSize.base, fontWeight: fontWeight.medium, color: colors.textMuted }]}>Net Cash Flow</Text>
+            <Text style={[styles.netAmount, { fontSize: fontSize['6xl'], fontWeight: fontWeight.bold, color: netColor }]}>
+              {summary.netCashFlow >= 0 ? '+' : ''}{formatCurrency(summary.netCashFlow)}
             </Text>
-            <Text style={styles.txCount}>
-              {summary.transactionCount} transaction
-              {summary.transactionCount !== 1 ? 's' : ''}
+            <Text style={[styles.txCount, { fontSize: fontSize.base, color: colors.textMuted }]}>
+              {summary.transactionCount} transaction{summary.transactionCount !== 1 ? 's' : ''}
             </Text>
-          </View>
+          </Card>
         </Animated.View>
       )}
 
       {/* Category breakdown */}
       <View style={styles.breakdownSection}>
-        <Text style={styles.breakdownTitle}>Spending by Category</Text>
+        <Text style={[styles.breakdownTitle, { fontSize: fontSize.base, fontWeight: fontWeight.semibold, color: colors.textMuted }]}>Spending by Category</Text>
         {categoryBreakdown.length === 0 ? (
-          <View style={styles.breakdownEmpty}>
-            <Text style={styles.breakdownEmptyText}>No expense data for this month</Text>
-          </View>
+          <Card>
+            <Text style={[styles.breakdownEmptyText, { fontSize: fontSize.md, color: colors.textMuted }]}>No expense data for this month</Text>
+          </Card>
         ) : (
           categoryBreakdown.map((item) => (
             <CategoryRow key={item.categoryId} item={item} onPress={handleCategoryPress} />
@@ -195,21 +192,9 @@ export default function DashboardScreen() {
   );
 }
 
-const COLORS = {
-  primary: '#6366F1',
-  income: '#10B981',
-  expense: '#EF4444',
-  text: '#111827',
-  muted: '#6B7280',
-  cardBg: '#FFFFFF',
-  pageBg: '#F3F4F6',
-  border: '#E5E7EB',
-};
-
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.pageBg,
   },
   scrollContent: {
     paddingTop: 24,
@@ -227,18 +212,11 @@ const styles = StyleSheet.create({
   },
   navArrow: {
     fontSize: 32,
-    color: COLORS.primary,
     lineHeight: 36,
-  },
-  navDisabled: {
-    color: COLORS.border,
   },
   monthLabel: {
     flex: 1,
     textAlign: 'center',
-    fontSize: 20,
-    fontWeight: '700',
-    color: COLORS.text,
   },
   loader: {
     marginTop: 48,
@@ -247,39 +225,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     gap: 12,
   },
-  card: {
-    backgroundColor: COLORS.cardBg,
-    borderRadius: 12,
-    padding: 20,
-    borderLeftWidth: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
-    elevation: 2,
-  },
   netCard: {
     marginTop: 4,
   },
   cardLabel: {
-    fontSize: 13,
-    fontWeight: '500',
-    color: COLORS.muted,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginBottom: 6,
   },
-  cardAmount: {
-    fontSize: 28,
-    fontWeight: '700',
-  },
-  netAmount: {
-    fontSize: 32,
-  },
+  cardAmount: {},
+  netAmount: {},
   txCount: {
     marginTop: 6,
-    fontSize: 13,
-    color: COLORS.muted,
   },
 
   // Category breakdown
@@ -288,27 +245,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   breakdownTitle: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: COLORS.muted,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginBottom: 12,
   },
-  breakdownEmpty: {
-    backgroundColor: COLORS.cardBg,
-    borderRadius: 12,
-    padding: 20,
-    alignItems: 'center',
-  },
-  breakdownEmptyText: {
-    fontSize: 14,
-    color: COLORS.muted,
-  },
+  breakdownEmptyText: {},
   catRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.cardBg,
     borderRadius: 12,
     padding: 14,
     marginBottom: 8,
@@ -338,20 +282,12 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   catName: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: COLORS.text,
     flex: 1,
     marginRight: 8,
   },
-  catAmount: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: COLORS.expense,
-  },
+  catAmount: {},
   catBarBg: {
     height: 4,
-    backgroundColor: COLORS.border,
     borderRadius: 2,
     overflow: 'hidden',
     marginBottom: 4,
@@ -360,8 +296,5 @@ const styles = StyleSheet.create({
     height: 4,
     borderRadius: 2,
   },
-  catPct: {
-    fontSize: 11,
-    color: COLORS.muted,
-  },
+  catPct: {},
 });

@@ -15,6 +15,8 @@ import { useDatabase } from '@nozbe/watermelondb/react';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { Transaction } from '../../database/models/Transaction';
 import { TransactionType } from '../../types';
+import { useTheme } from '../../theme';
+import { Button } from '../../components';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -94,8 +96,9 @@ export default function EditTransactionScreen() {
     });
   }, [transactionId, database]);
 
+  const { colors } = useTheme();
   const categories = type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
-  const accentColor = type === 'income' ? COLORS.income : COLORS.expense;
+  const accentColor = type === 'income' ? colors.income : colors.expense;
 
   // ── Handlers ───────────────────────────────────────────────────────────────
 
@@ -177,7 +180,7 @@ export default function EditTransactionScreen() {
   if (loading) {
     return (
       <View style={styles.centered}>
-        <ActivityIndicator size="large" color={COLORS.primary} />
+        <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );
   }
@@ -194,29 +197,29 @@ export default function EditTransactionScreen() {
 
   return (
     <KeyboardAvoidingView
-      style={styles.flex}
+      style={[styles.flex, { backgroundColor: colors.pageBg }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView
-        style={styles.flex}
+        style={[styles.flex, { backgroundColor: colors.pageBg }]}
         contentContainerStyle={styles.scroll}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
         {/* Type toggle */}
-        <View style={styles.typeToggle} accessibilityRole="tablist">
+        <View style={[styles.typeToggle, { backgroundColor: colors.cardBg }]} accessibilityRole="tablist">
           {(['income', 'expense'] as TransactionType[]).map((t) => (
             <TouchableOpacity
               key={t}
               style={[
                 styles.typeBtn,
-                type === t && { backgroundColor: t === 'income' ? COLORS.income : COLORS.expense },
+                type === t && { backgroundColor: t === 'income' ? colors.income : colors.expense },
               ]}
               onPress={() => handleTypeChange(t)}
               accessibilityRole="tab"
               accessibilityState={{ selected: type === t }}
             >
-              <Text style={[styles.typeBtnText, type === t && styles.typeBtnActive]}>
+              <Text style={[styles.typeBtnText, { color: colors.textMuted }, type === t && { color: colors.white }]}>
                 {t === 'income' ? 'Income' : 'Expense'}
               </Text>
             </TouchableOpacity>
@@ -251,16 +254,14 @@ export default function EditTransactionScreen() {
               key={cat.id}
               style={[
                 styles.categoryChip,
-                category === cat.id && {
-                  borderColor: accentColor,
-                  backgroundColor: accentColor + '18',
-                },
+                { backgroundColor: colors.cardBg, borderColor: colors.border },
+                category === cat.id && { borderColor: accentColor, backgroundColor: accentColor + '18' },
               ]}
               onPress={() => setCategory(cat.id)}
               accessibilityState={{ selected: category === cat.id }}
             >
               <Text style={styles.categoryIcon}>{cat.icon}</Text>
-              <Text style={[styles.categoryName, category === cat.id && { color: accentColor }]}>
+              <Text style={[styles.categoryName, { color: colors.text }, category === cat.id && { color: accentColor }]}>
                 {cat.name}
               </Text>
             </TouchableOpacity>
@@ -268,16 +269,16 @@ export default function EditTransactionScreen() {
         </ScrollView>
 
         {/* Date selector */}
-        <Text style={styles.sectionLabel}>Date</Text>
-        <View style={styles.dateRow}>
+        <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>Date</Text>
+        <View style={[styles.dateRow, { backgroundColor: colors.cardBg }]}>
           <TouchableOpacity
             onPress={() => handleDateShift(-1)}
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             accessibilityLabel="Previous day"
           >
-            <Text style={styles.dateArrow}>‹</Text>
+            <Text style={[styles.dateArrow, { color: colors.primary }]}>‹</Text>
           </TouchableOpacity>
-          <Text style={styles.dateText}>
+          <Text style={[styles.dateText, { color: colors.text }]}>
             {isToday(date) ? 'Today' : formatDisplayDate(date)}
           </Text>
           <TouchableOpacity
@@ -286,18 +287,18 @@ export default function EditTransactionScreen() {
             accessibilityLabel="Next day"
             disabled={isToday(date)}
           >
-            <Text style={[styles.dateArrow, isToday(date) && styles.dateArrowDisabled]}>›</Text>
+            <Text style={[styles.dateArrow, { color: isToday(date) ? colors.border : colors.primary }]}>›</Text>
           </TouchableOpacity>
         </View>
 
         {/* Note */}
-        <Text style={styles.sectionLabel}>
+        <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>
           Note <Text style={styles.optional}>(optional)</Text>
         </Text>
         <TextInput
-          style={styles.noteInput}
+          style={[styles.noteInput, { backgroundColor: colors.cardBg, borderColor: colors.border, color: colors.text }]}
           placeholder="Add a note…"
-          placeholderTextColor={COLORS.muted}
+          placeholderTextColor={colors.textMuted}
           value={note}
           onChangeText={setNote}
           maxLength={100}
@@ -306,28 +307,26 @@ export default function EditTransactionScreen() {
         />
 
         {/* Error */}
-        {error ? <Text style={styles.errorText}>{error}</Text> : null}
+        {error ? <Text style={[styles.errorText, { color: colors.expense }]}>{error}</Text> : null}
 
         {/* Save button */}
-        <TouchableOpacity
-          style={[styles.saveBtn, { backgroundColor: accentColor }, saving && styles.saveBtnDisabled]}
+        <Button
+          label={saving ? 'Saving…' : 'Save Changes'}
+          color={accentColor}
+          loading={saving}
           onPress={handleSave}
-          disabled={saving}
           accessibilityLabel="Save changes"
-          accessibilityRole="button"
-        >
-          <Text style={styles.saveBtnText}>{saving ? 'Saving…' : 'Save Changes'}</Text>
-        </TouchableOpacity>
+          style={styles.saveBtn}
+        />
 
         {/* Delete button */}
-        <TouchableOpacity
-          style={styles.deleteBtn}
+        <Button
+          label="Delete Transaction"
+          variant="ghost"
           onPress={handleDelete}
           accessibilityLabel="Delete transaction"
-          accessibilityRole="button"
-        >
-          <Text style={styles.deleteBtnText}>Delete Transaction</Text>
-        </TouchableOpacity>
+          style={[styles.deleteBtn, { borderColor: colors.expense }]}
+        />
 
         <View style={styles.bottomPad} />
       </ScrollView>
@@ -335,24 +334,10 @@ export default function EditTransactionScreen() {
   );
 }
 
-// ── Colors ────────────────────────────────────────────────────────────────────
-
-const COLORS = {
-  primary: '#6366F1',
-  income: '#10B981',
-  expense: '#EF4444',
-  bg: '#F3F4F6',
-  card: '#FFFFFF',
-  text: '#111827',
-  muted: '#6B7280',
-  border: '#E5E7EB',
-  danger: '#EF4444',
-};
-
 // ── Styles ────────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: COLORS.bg },
+  flex: { flex: 1 },
   scroll: { padding: 20 },
   bottomPad: { height: 24 },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
@@ -360,7 +345,6 @@ const styles = StyleSheet.create({
   // Type toggle
   typeToggle: {
     flexDirection: 'row',
-    backgroundColor: COLORS.card,
     borderRadius: 12,
     padding: 4,
     marginBottom: 20,
@@ -374,10 +358,6 @@ const styles = StyleSheet.create({
   typeBtnText: {
     fontSize: 15,
     fontWeight: '600',
-    color: COLORS.muted,
-  },
-  typeBtnActive: {
-    color: COLORS.card,
   },
 
   // Amount
@@ -406,7 +386,6 @@ const styles = StyleSheet.create({
   sectionLabel: {
     fontSize: 12,
     fontWeight: '600',
-    color: COLORS.muted,
     textTransform: 'uppercase',
     letterSpacing: 0.6,
     marginBottom: 10,
@@ -430,24 +409,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 14,
     paddingVertical: 8,
-    backgroundColor: COLORS.card,
     borderRadius: 20,
     borderWidth: 1.5,
-    borderColor: COLORS.border,
     gap: 6,
   },
   categoryIcon: { fontSize: 18 },
   categoryName: {
     fontSize: 13,
     fontWeight: '500',
-    color: COLORS.text,
   },
 
   // Date
   dateRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.card,
     borderRadius: 12,
     paddingVertical: 10,
     paddingHorizontal: 16,
@@ -455,66 +430,38 @@ const styles = StyleSheet.create({
   },
   dateArrow: {
     fontSize: 30,
-    color: COLORS.primary,
     lineHeight: 34,
     paddingHorizontal: 4,
   },
-  dateArrowDisabled: { color: COLORS.border },
   dateText: {
     flex: 1,
     textAlign: 'center',
     fontSize: 16,
     fontWeight: '600',
-    color: COLORS.text,
   },
 
   // Note
   noteInput: {
-    backgroundColor: COLORS.card,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 16,
-    color: COLORS.text,
     borderWidth: 1,
-    borderColor: COLORS.border,
     marginBottom: 20,
   },
 
   // Error
   errorText: {
-    color: COLORS.danger,
     fontSize: 13,
     textAlign: 'center',
     marginBottom: 12,
   },
 
-  // Save button
+  // Buttons
   saveBtn: {
-    borderRadius: 14,
-    paddingVertical: 16,
-    alignItems: 'center',
     marginBottom: 12,
   },
-  saveBtnDisabled: { opacity: 0.6 },
-  saveBtnText: {
-    color: '#FFFFFF',
-    fontSize: 17,
-    fontWeight: '700',
-    letterSpacing: 0.2,
-  },
-
-  // Delete button
   deleteBtn: {
-    borderRadius: 14,
-    paddingVertical: 16,
-    alignItems: 'center',
     borderWidth: 1.5,
-    borderColor: COLORS.danger,
-  },
-  deleteBtnText: {
-    color: COLORS.danger,
-    fontSize: 17,
-    fontWeight: '600',
   },
 });

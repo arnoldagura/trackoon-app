@@ -17,6 +17,8 @@ import { Category } from '../../database/models/Category';
 import { useAuthStore } from '../../store/authStore';
 import { useSync } from '../../hooks/useSync';
 import type { AppTabsParamList } from '../../navigation/AppTabs';
+import { useTheme } from '../../theme';
+import { EmptyState } from '../../components';
 
 // ------- helpers -------
 
@@ -51,25 +53,6 @@ type GroupedItem =
 
 // ------- sub-components -------
 
-function EmptyState() {
-  const navigation = useNavigation<any>();
-  return (
-    <View style={styles.emptyContainer}>
-      <Text style={styles.emptyIcon}>💸</Text>
-      <Text style={styles.emptyTitle}>No transactions yet</Text>
-      <Text style={styles.emptySubtitle}>
-        Start tracking by adding your first transaction.
-      </Text>
-      <TouchableOpacity
-        style={styles.emptyButton}
-        onPress={() => navigation.navigate('Add')}
-      >
-        <Text style={styles.emptyButtonText}>Add Transaction</Text>
-      </TouchableOpacity>
-    </View>
-  );
-}
-
 interface TransactionRowProps {
   transaction: Transaction;
   category: Category | undefined;
@@ -79,8 +62,9 @@ interface TransactionRowProps {
 
 function TransactionRow({ transaction, category, onPress, onDelete }: TransactionRowProps) {
   const swipeableRef = useRef<Swipeable>(null);
+  const { colors } = useTheme();
   const isIncome = transaction.type === 'income';
-  const amountColor = isIncome ? COLORS.income : COLORS.expense;
+  const amountColor = isIncome ? colors.income : colors.expense;
   const sign = isIncome ? '+' : '-';
 
   const renderRightActions = () => (
@@ -104,20 +88,20 @@ function TransactionRow({ transaction, category, onPress, onDelete }: Transactio
       overshootRight={false}
     >
       <TouchableOpacity
-        style={styles.row}
+        style={[styles.row, { backgroundColor: colors.cardBg }]}
         onPress={() => onPress(transaction)}
         activeOpacity={0.7}
       >
-        <View style={[styles.iconBubble, { backgroundColor: category?.color ?? COLORS.muted + '22' }]}>
+        <View style={[styles.iconBubble, { backgroundColor: category?.color ?? colors.textMuted + '22' }]}>
           <Text style={styles.rowIcon}>{category?.icon ?? '📦'}</Text>
         </View>
 
         <View style={styles.rowMeta}>
-          <Text style={styles.rowCategory} numberOfLines={1}>
+          <Text style={[styles.rowCategory, { color: colors.text }]} numberOfLines={1}>
             {category?.name ?? 'Uncategorized'}
           </Text>
           {transaction.note ? (
-            <Text style={styles.rowNote} numberOfLines={1}>
+            <Text style={[styles.rowNote, { color: colors.textMuted }]} numberOfLines={1}>
               {transaction.note}
             </Text>
           ) : null}
@@ -153,12 +137,14 @@ interface SyncFooterProps {
 }
 
 function SyncFooter({ syncState, lastSyncedAt, isOnline, onRetry }: SyncFooterProps) {
+  const { colors } = useTheme();
+
   if (syncState === 'error') {
     return (
       <View style={styles.syncFooter}>
-        <Text style={styles.syncFooterError}>Sync failed</Text>
+        <Text style={[styles.syncFooterError, { color: colors.expense }]}>Sync failed</Text>
         <TouchableOpacity onPress={onRetry} accessibilityLabel="Retry sync">
-          <Text style={styles.syncFooterRetry}>Retry</Text>
+          <Text style={[styles.syncFooterRetry, { color: colors.primary }]}>Retry</Text>
         </TouchableOpacity>
       </View>
     );
@@ -167,14 +153,14 @@ function SyncFooter({ syncState, lastSyncedAt, isOnline, onRetry }: SyncFooterPr
   if (syncState === 'syncing') {
     return (
       <View style={styles.syncFooter}>
-        <Text style={styles.syncFooterText}>Syncing…</Text>
+        <Text style={[styles.syncFooterText, { color: colors.textMuted }]}>Syncing…</Text>
       </View>
     );
   }
 
   return (
     <View style={styles.syncFooter}>
-      <Text style={[styles.syncFooterText, !isOnline && styles.syncFooterOffline]}>
+      <Text style={[styles.syncFooterText, { color: isOnline ? colors.textMuted : '#F59E0B' }]}>
         {formatLastSynced(lastSyncedAt)}
       </Text>
     </View>
@@ -187,6 +173,7 @@ export default function TransactionsScreen() {
   const database = useDatabase();
   const userId = useAuthStore((s) => s.user?.id ?? null);
   const { syncState, lastSyncedAt, isOnline, runSync } = useSync(userId);
+  const { colors } = useTheme();
   const route = useRoute<RouteProp<AppTabsParamList, 'Transactions'>>();
   const categoryFilter = route.params?.categoryFilter ?? null;
 
@@ -280,7 +267,7 @@ export default function TransactionsScreen() {
     if (item.kind === 'header') {
       return (
         <View style={styles.dateHeader}>
-          <Text style={styles.dateHeaderText}>{formatDateHeader(item.date)}</Text>
+          <Text style={[styles.dateHeaderText, { color: colors.textMuted }]}>{formatDateHeader(item.date)}</Text>
         </View>
       );
     }
@@ -295,7 +282,7 @@ export default function TransactionsScreen() {
   }, [handleRowPress, handleDelete]);
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.pageBg }]}>
       {!isOnline ? (
         <View style={styles.offlineBanner} accessibilityRole="alert">
           <Text style={styles.offlineBannerText}>You're offline — showing local data</Text>
@@ -303,12 +290,12 @@ export default function TransactionsScreen() {
       ) : null}
       {categoryFilter ? (
         <TouchableOpacity
-          style={styles.filterBanner}
+          style={[styles.filterBanner, { backgroundColor: colors.primary + '18', borderBottomColor: colors.primary + '33' }]}
           onPress={() => navigation.setParams({ categoryFilter: undefined })}
           accessibilityLabel="Clear category filter"
         >
-          <Text style={styles.filterBannerText}>Filtered by category</Text>
-          <Text style={styles.filterBannerClear}>✕ Clear</Text>
+          <Text style={[styles.filterBannerText, { color: colors.primary }]}>Filtered by category</Text>
+          <Text style={[styles.filterBannerClear, { color: colors.primary }]}>✕ Clear</Text>
         </TouchableOpacity>
       ) : null}
       <FlatList
@@ -316,12 +303,20 @@ export default function TransactionsScreen() {
         keyExtractor={(item) => item.key}
         renderItem={renderItem}
         contentContainerStyle={listData.length === 0 ? styles.emptyFill : styles.listContent}
-        ListEmptyComponent={<EmptyState />}
+        ListEmptyComponent={
+          <EmptyState
+            icon="💸"
+            title="No transactions yet"
+            subtitle="Start tracking by adding your first transaction."
+            actionLabel="Add Transaction"
+            onAction={() => navigation.navigate('Add')}
+          />
+        }
         refreshControl={
           <RefreshControl
             refreshing={syncState === 'syncing'}
             onRefresh={runSync}
-            tintColor={COLORS.primary}
+            tintColor={colors.primary}
           />
         }
         ListFooterComponent={
@@ -344,21 +339,9 @@ export default function TransactionsScreen() {
 
 // ------- styles -------
 
-const COLORS = {
-  primary: '#6366F1',
-  income: '#10B981',
-  expense: '#EF4444',
-  text: '#111827',
-  muted: '#6B7280',
-  cardBg: '#FFFFFF',
-  pageBg: '#F3F4F6',
-  border: '#E5E7EB',
-};
-
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.pageBg,
   },
   listContent: {
     paddingBottom: 32,
@@ -376,7 +359,6 @@ const styles = StyleSheet.create({
   dateHeaderText: {
     fontSize: 13,
     fontWeight: '600',
-    color: COLORS.muted,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
@@ -385,7 +367,6 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.cardBg,
     marginHorizontal: 16,
     marginBottom: 8,
     borderRadius: 12,
@@ -414,11 +395,9 @@ const styles = StyleSheet.create({
   rowCategory: {
     fontSize: 15,
     fontWeight: '600',
-    color: COLORS.text,
   },
   rowNote: {
     fontSize: 13,
-    color: COLORS.muted,
     marginTop: 2,
   },
   rowAmount: {
@@ -431,20 +410,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: COLORS.primary + '18',
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.primary + '33',
   },
   filterBannerText: {
     fontSize: 13,
-    color: COLORS.primary,
     fontWeight: '500',
   },
   filterBannerClear: {
     fontSize: 13,
-    color: COLORS.primary,
     fontWeight: '700',
   },
 
@@ -488,54 +463,15 @@ const styles = StyleSheet.create({
   },
   syncFooterText: {
     fontSize: 12,
-    color: COLORS.muted,
   },
   syncFooterOffline: {
     color: '#F59E0B',
   },
   syncFooterError: {
     fontSize: 12,
-    color: COLORS.expense,
   },
   syncFooterRetry: {
     fontSize: 12,
-    color: COLORS.primary,
     fontWeight: '700',
-  },
-
-  // Empty state
-  emptyContainer: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 32,
-  },
-  emptyIcon: {
-    fontSize: 56,
-    marginBottom: 16,
-  },
-  emptyTitle: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: COLORS.text,
-    marginBottom: 8,
-  },
-  emptySubtitle: {
-    fontSize: 15,
-    color: COLORS.muted,
-    textAlign: 'center',
-    lineHeight: 22,
-    marginBottom: 24,
-  },
-  emptyButton: {
-    backgroundColor: COLORS.primary,
-    paddingHorizontal: 28,
-    paddingVertical: 14,
-    borderRadius: 12,
-  },
-  emptyButtonText: {
-    color: '#fff',
-    fontWeight: '700',
-    fontSize: 16,
   },
 });
